@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Tetris Arcade</title>
+
+<style>
+
+body{
+margin:0;
+background:black;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+font-family:monospace;
+color:white;
+overflow:hidden;
+}
+
+canvas{
+background:#111;
+image-rendering:pixelated;
+}
+
+.ui{
+position:absolute;
+left:20px;
+top:20px;
+font-size:18px;
+line-height:28px;
+}
+
+#pauseOverlay{
+position:absolute;
+top:0;
+left:0;
+width:100%;
+height:100%;
+
+display:flex;
+justify-content:center;
+align-items:center;
+
+font-size:90px;
+letter-spacing:8px;
+font-weight:bold;
+
+color:#00ffff;
+
+background:rgba(0,0,0,0.6);
+
+text-shadow:
+0 0 10px #00ffff,
+0 0 20px #00ffff,
+0 0 40px #00ffff;
+
+visibility:hidden;
+z-index:10;
+}
+
+.flash{
+animation:flash 0.15s;
+}
+
+@keyframes flash{
+0%{background:white;}
+100%{background:black;}
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="ui">
+<div>Score: <span id="score">0</span></div>
+<div>Level: <span id="level">1</span></div>
+<div>Lines: <span id="lines">0</span></div>
+<div>Hold: <span id="hold">-</span></div>
+</div>
+
+<div id="pauseOverlay">PAUSED</div>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const COLS=10
+const ROWS=20
+const SIZE=30
+
+const canvas=document.getElementById("game")
+const ctx=canvas.getContext("2d")
+
+canvas.width=COLS*SIZE
+canvas.height=ROWS*SIZE
+
+ctx.scale(SIZE,SIZE)
+
+const COLORS={
+I:"#00ffff",
+J:"#0040ff",
+L:"#ff8800",
+O:"#ffff00",
+S:"#00ff00",
+T:"#cc00ff",
+Z:"#ff0033"
+}
+
+const SHAPES={
+I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+J:[[1,0,0],[1,1,1],[0,0,0]],
+L:[[0,0,1],[1,1,1],[0,0,0]],
+O:[[1,1],[1,1]],
+S:[[0,1,1],[1,1,0],[0,0,0]],
+T:[[0,1,0],[1,1,1],[0,0,0]],
+Z:[[1,1,0],[0,1,1],[0,0,0]]
+}
+
+let board
+let piece
+let nextBag=[]
+let hold=null
+let canHold=true
+
+let score=0
+let level=1
+let lines=0
+
+let dropCounter=0
+let dropInterval=800
+let lastTime=0
+
+let paused=false
+
+const pauseOverlay=document.getElementById("pauseOverlay")
+
+const scoreEl=document.getElementById("score")
+const levelEl=document.getElementById("level")
+const linesEl=document.getElementById("lines")
+const holdEl=document.getElementById("hold")
+
+function createMatrix(w,h){
+
+const matrix=[]
+
+while(h--){
+matrix.push(new Array(w).fill(0))
+}
+
+return matrix
+
+}
+
+function cloneMatrix(m){
+return m.map(row=>row.slice())
+}
+
+function drawMatrix(matrix,pos,color,alpha=1){
+
+ctx.globalAlpha=alpha
+ctx.fillStyle=color
+ctx.shadowColor=color
+ctx.shadowBlur=12
+
+matrix.forEach((row,y)=>{
+
+row.forEach((value,x)=>{
+
+if(value){
+
+ctx.fillRect(x+pos.x,y+pos.y,1,1)
+
+ctx.strokeStyle="#000"
+ctx.lineWidth=0.05
+ctx.strokeRect(x+pos.x,y+pos.y,1,1)
+
+}
+
+})
+
+})
+
+ctx.shadowBlur=0
+ctx.globalAlpha=1
+
+}
+
+function draw(){
+
+ctx.fillStyle="#000"
+ctx.fillRect(0,0,COLS,ROWS)
+
+drawMatrix(board,{x:0,y:0},"#444")
+
+drawGhost()
+
+drawMatrix(piece.matrix,piece.pos,piece.color)
+
+}
+
+function drawGhost(){
+
+let ghostY=piece.pos.y
+
+while(!collide(piece.matrix,{x:piece.pos.x,y:ghostY+1})){
+ghostY++
+}
+
+drawMatrix(piece.matrix,{x:piece.pos.x,y:ghostY},piece.color,0.3)
+
+}
+
+function merge(){
+
+piece.matrix.forEach((row,y)=>{
+
+row.forEach((value,x)=>{
+
+if(value){
+
+board[y+piece.pos.y][x+piece.pos.x]=piece.color
+
+}
+
+})
+
+})
+
+}
+
+function collide(matrix,pos){
+
+for(let y=0;y<matrix.length;y++){
+
+for(let x=0;x<matrix[y].length;x++){
+
+if(matrix[y][x]!==0){
+
+if(
+board[y+pos.y]==undefined ||
+board[y+pos.y][x+pos.x]==undefined ||
+board[y+pos.y][x+pos.x]!==0
+){
+return true
+}
+
+}
+
+}
+
+}
+
+return false
+
+}
+
+function rotate(matrix){
+
+for(let y=0;y<matrix.length;y++){
+
+for(let x=0;x<y;x++){
+
+[matrix[x][y],matrix[y][x]]=[matrix[y][x],matrix[x][y]]
+
+}
+
+}
+
+matrix.forEach(row=>row.reverse())
+
+}
+
+function move(dir){
+
+piece.pos.x+=dir
+
+if(collide(piece.matrix,piece.pos)){
+piece.pos.x-=dir
+}
+
+}
+
+function drop(){
+
+piece.pos.y++
+
+if(collide(piece.matrix,piece.pos)){
+
+piece.pos.y--
+
+merge()
+
+spawn()
+
+clearLines()
+
+}
+
+dropCounter=0
+
+}
+
+function hardDrop(){
+
+while(!collide(piece.matrix,{x:piece.pos.x,y:piece.pos.y+1})){
+
+piece.pos.y++
+score+=2
+
+}
+
+drop()
+
+}
+
+function clearLines(){
+
+let count=0
+
+outer: for(let y=ROWS-1;y>=0;y--){
+
+for(let x=0;x<COLS;x++){
+
+if(board[y][x]==0) continue outer
+
+}
+
+board.splice(y,1)
+board.unshift(new Array(COLS).fill(0))
+
+y++
+count++
+
+}
+
+if(count){
+
+document.body.classList.add("flash")
+
+setTimeout(()=>{
+document.body.classList.remove("flash")
+},100)
+
+lines+=count
+
+const points=[0,100,300,500,800]
+
+score+=points[count]*level
+
+level=Math.floor(lines/10)+1
+
+dropInterval=800-(level*60)
+
+updateUI()
+
+}
+
+}
+
+function bag(){
+
+const pieces=["I","J","L","O","S","T","Z"]
+
+while(pieces.length){
+
+const i=Math.random()*pieces.length|0
+nextBag.push(pieces.splice(i,1)[0])
+
+}
+
+}
+
+function spawn(){
+
+canHold=true
+
+if(nextBag.length===0) bag()
+
+const type=nextBag.pop()
+
+piece={
+matrix:cloneMatrix(SHAPES[type]),
+pos:{x:3,y:0},
+color:COLORS[type],
+type:type
+}
+
+if(collide(piece.matrix,piece.pos)){
+
+alert("Game Over")
+
+init()
+
+}
+
+}
+
+function holdPiece(){
+
+if(!canHold) return
+
+if(!hold){
+
+hold=piece.type
+spawn()
+
+}else{
+
+const swap=hold
+hold=piece.type
+
+piece={
+matrix:cloneMatrix(SHAPES[swap]),
+pos:{x:3,y:0},
+color:COLORS[swap],
+type:swap
+}
+
+}
+
+holdEl.innerText=hold
+
+canHold=false
+
+}
+
+function togglePause(){
+
+paused=!paused
+
+pauseOverlay.style.visibility=paused ? "visible":"hidden"
+
+}
+
+function update(time=0){
+
+if(paused){
+
+requestAnimationFrame(update)
+return
+
+}
+
+const delta=time-lastTime
+lastTime=time
+
+dropCounter+=delta
+
+if(dropCounter>dropInterval){
+drop()
+}
+
+draw()
+
+requestAnimationFrame(update)
+
+}
+
+function updateUI(){
+
+scoreEl.innerText=score
+levelEl.innerText=level
+linesEl.innerText=lines
+
+}
+
+document.addEventListener("keydown",e=>{
+
+if(e.key==="ArrowLeft") move(-1)
+
+if(e.key==="ArrowRight") move(1)
+
+if(e.key==="ArrowDown") drop()
+
+if(e.key==="ArrowUp"){
+
+rotate(piece.matrix)
+
+if(collide(piece.matrix,piece.pos)){
+rotate(piece.matrix)
+}
+
+}
+
+if(e.code==="Space") hardDrop()
+
+if(e.key==="c" || e.key==="C") holdPiece()
+
+if(e.key==="p" || e.key==="P") togglePause()
+
+if(e.key==="r" || e.key==="R") init()
+
+})
+
+function init(){
+
+board=createMatrix(COLS,ROWS)
+
+score=0
+level=1
+lines=0
+
+hold=null
+nextBag=[]
+
+dropInterval=800
+
+updateUI()
+
+spawn()
+
+}
+
+init()
+update()
+
+</script>
+
+</body>
+</html>
