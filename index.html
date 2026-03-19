@@ -1,522 +1,865 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<title>Tetris Arcade</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caça-Níquel:>>>Mário_Vegas<<<</title>
+  <style>
+    :root {
+      --primary: #121212;
+      --secondary: #1e1e2c;
+      --accent: #6c5ce7;
+      --gold: #ffd700;
+      --red: #e74c3c;
+      --green: #00b894;
+      --blue: #0984e3;
+      --white: #f5f6fa;
+      --shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      --glow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
 
-<style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
 
-body{
-margin:0;
-background:black;
-display:flex;
-justify-content:center;
-align-items:center;
-height:100vh;
-font-family:monospace;
-color:white;
-overflow:hidden;
-}
+    body {
+      background: var(--primary);
+      color: var(--white);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      background-image: radial-gradient(circle at 10% 20%, rgba(255, 215, 0, 0.1) 0%, transparent 30%),
+                        radial-gradient(circle at 90% 80%, rgba(108, 92, 231, 0.1) 0%, transparent 30%);
+    }
 
-canvas{
-background:#111;
-image-rendering:pixelated;
-}
+    h1 {
+      color: var(--gold);
+      text-shadow: var(--glow);
+      margin-bottom: 20px;
+      font-size: 2.5rem;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
 
-.ui{
-position:absolute;
-left:20px;
-top:20px;
-font-size:18px;
-line-height:28px;
-}
+    .game-container {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      background: var(--secondary);
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: var(--shadow);
+      border: 2px solid var(--accent);
+    }
 
-#pauseOverlay{
-position:absolute;
-top:0;
-left:0;
-width:100%;
-height:100%;
+    .slot-machine {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+      position: relative;
+      height: 200px;
+    }
 
-display:flex;
-justify-content:center;
-align-items:center;
+    .reel {
+      width: 120px;
+      height: 200px;
+      background: #0a0a0a;
+      border: 3px solid var(--gold);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+    }
 
-font-size:90px;
-letter-spacing:8px;
-font-weight:bold;
+    .reel-window {
+      height: 60px;
+      width: 100%;
+      position: absolute;
+      top: 70px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--gold);
+      border-radius: 5px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
 
-color:#00ffff;
+    .symbol {
+      height: 60px;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2rem;
+      font-weight: bold;
+      color: white;
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.7);
+      position: absolute;
+      transition: transform 0.1s linear;
+    }
 
-background:rgba(0,0,0,0.6);
+    .payline {
+      position: absolute;
+      height: 60px;
+      width: 380px;
+      top: 70px;
+      left: 5px;
+      display: flex;
+      pointer-events: none;
+      z-index: 10;
+    }
 
-text-shadow:
-0 0 10px #00ffff,
-0 0 20px #00ffff,
-0 0 40px #00ffff;
+    .payline.active {
+      background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.3), transparent);
+    }
 
-visibility:hidden;
-z-index:10;
-}
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
 
-.flash{
-animation:flash 0.15s;
-}
+    button {
+      padding: 12px 25px;
+      background: var(--accent);
+      color: var(--white);
+      border: none;
+      border-radius: 5px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: var(--shadow);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
 
-@keyframes flash{
-0%{background:white;}
-100%{background:black;}
-}
+    button:hover {
+      background: var(--gold);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+    }
 
-</style>
+    button:disabled {
+      background: #555;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .info-panel {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      margin-bottom: 20px;
+      background: rgba(30, 30, 44, 0.7);
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+    }
+
+    .info-item {
+      text-align: center;
+      flex: 1;
+    }
+
+    .info-item h3 {
+      color: var(--gold);
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .info-item p {
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    .bet-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .bet-options {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .bet-option {
+      padding: 8px 15px;
+      background: var(--secondary);
+      border: 1px solid var(--accent);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .bet-option.active {
+      background: var(--accent);
+      color: white;
+      border-color: var(--gold);
+    }
+
+    .lines-control {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .paytable-button {
+      background: var(--blue);
+      margin-top: 10px;
+    }
+
+    .win-message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: var(--gold);
+      padding: 20px 30px;
+      border-radius: 10px;
+      font-size: 1.5rem;
+      font-weight: bold;
+      text-shadow: var(--glow);
+      opacity: 0;
+      transition: opacity 0.5s;
+      z-index: 100;
+      box-shadow: var(--shadow);
+    }
+
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .modal.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal-content {
+      background: var(--secondary);
+      padding: 30px;
+      border-radius: 10px;
+      max-width: 600px;
+      width: 90%;
+      text-align: center;
+      box-shadow: var(--shadow);
+      border: 2px solid var(--gold);
+    }
+
+    .modal h2 {
+      color: var(--gold);
+      margin-bottom: 20px;
+      text-transform: uppercase;
+    }
+
+    .modal p {
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+
+    .modal button {
+      margin: 0 10px;
+    }
+
+    .paytable {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .paytable-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(30, 30, 44, 0.5);
+      padding: 10px;
+      border-radius: 5px;
+    }
+
+    .paytable-symbol {
+      font-size: 2rem;
+      margin-bottom: 5px;
+    }
+
+    .paytable-multipliers {
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    @keyframes spin {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-100%); }
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @media (max-width: 768px) {
+      .slot-machine {
+        height: 160px;
+      }
+
+      .reel {
+        width: 80px;
+        height: 160px;
+      }
+
+      .reel-window {
+        height: 40px;
+      }
+
+      .symbol {
+        height: 40px;
+        font-size: 1.5rem;
+      }
+
+      .payline {
+        height: 40px;
+        width: 260px;
+      }
+    }
+  </style>
 </head>
-
 <body>
-
-<div class="ui">
-<div>Score: <span id="score">0</span></div>
-<div>Level: <span id="level">1</span></div>
-<div>Lines: <span id="lines">0</span></div>
-<div>Hold: <span id="hold">-</span></div>
-</div>
-
-<div id="pauseOverlay">PAUSED</div>
-
-<canvas id="game"></canvas>
-
-<script>
-
-const COLS=10
-const ROWS=20
-const SIZE=30
-
-const canvas=document.getElementById("game")
-const ctx=canvas.getContext("2d")
-
-canvas.width=COLS*SIZE
-canvas.height=ROWS*SIZE
-
-ctx.scale(SIZE,SIZE)
-
-const COLORS={
-I:"#00ffff",
-J:"#0040ff",
-L:"#ff8800",
-O:"#ffff00",
-S:"#00ff00",
-T:"#cc00ff",
-Z:"#ff0033"
-}
-
-const SHAPES={
-I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
-J:[[1,0,0],[1,1,1],[0,0,0]],
-L:[[0,0,1],[1,1,1],[0,0,0]],
-O:[[1,1],[1,1]],
-S:[[0,1,1],[1,1,0],[0,0,0]],
-T:[[0,1,0],[1,1,1],[0,0,0]],
-Z:[[1,1,0],[0,1,1],[0,0,0]]
-}
-
-let board
-let piece
-let nextBag=[]
-let hold=null
-let canHold=true
-
-let score=0
-let level=1
-let lines=0
-
-let dropCounter=0
-let dropInterval=800
-let lastTime=0
-
-let paused=false
-
-const pauseOverlay=document.getElementById("pauseOverlay")
-
-const scoreEl=document.getElementById("score")
-const levelEl=document.getElementById("level")
-const linesEl=document.getElementById("lines")
-const holdEl=document.getElementById("hold")
-
-function createMatrix(w,h){
-
-const matrix=[]
-
-while(h--){
-matrix.push(new Array(w).fill(0))
-}
-
-return matrix
-
-}
-
-function cloneMatrix(m){
-return m.map(row=>row.slice())
-}
-
-function drawMatrix(matrix,pos,color,alpha=1){
-
-ctx.globalAlpha=alpha
-ctx.fillStyle=color
-ctx.shadowColor=color
-ctx.shadowBlur=12
-
-matrix.forEach((row,y)=>{
-
-row.forEach((value,x)=>{
-
-if(value){
-
-ctx.fillRect(x+pos.x,y+pos.y,1,1)
-
-ctx.strokeStyle="#000"
-ctx.lineWidth=0.05
-ctx.strokeRect(x+pos.x,y+pos.y,1,1)
-
-}
-
-})
-
-})
-
-ctx.shadowBlur=0
-ctx.globalAlpha=1
-
-}
-
-function draw(){
-
-ctx.fillStyle="#000"
-ctx.fillRect(0,0,COLS,ROWS)
-
-drawMatrix(board,{x:0,y:0},"#444")
-
-drawGhost()
-
-drawMatrix(piece.matrix,piece.pos,piece.color)
-
-}
-
-function drawGhost(){
-
-let ghostY=piece.pos.y
-
-while(!collide(piece.matrix,{x:piece.pos.x,y:ghostY+1})){
-ghostY++
-}
-
-drawMatrix(piece.matrix,{x:piece.pos.x,y:ghostY},piece.color,0.3)
-
-}
-
-function merge(){
-
-piece.matrix.forEach((row,y)=>{
-
-row.forEach((value,x)=>{
-
-if(value){
-
-board[y+piece.pos.y][x+piece.pos.x]=piece.color
-
-}
-
-})
-
-})
-
-}
-
-function collide(matrix,pos){
-
-for(let y=0;y<matrix.length;y++){
-
-for(let x=0;x<matrix[y].length;x++){
-
-if(matrix[y][x]!==0){
-
-if(
-board[y+pos.y]==undefined ||
-board[y+pos.y][x+pos.x]==undefined ||
-board[y+pos.y][x+pos.x]!==0
-){
-return true
-}
-
-}
-
-}
-
-}
-
-return false
-
-}
-
-function rotate(matrix){
-
-for(let y=0;y<matrix.length;y++){
-
-for(let x=0;x<y;x++){
-
-[matrix[x][y],matrix[y][x]]=[matrix[y][x],matrix[x][y]]
-
-}
-
-}
-
-matrix.forEach(row=>row.reverse())
-
-}
-
-function move(dir){
-
-piece.pos.x+=dir
-
-if(collide(piece.matrix,piece.pos)){
-piece.pos.x-=dir
-}
-
-}
-
-function drop(){
-
-piece.pos.y++
-
-if(collide(piece.matrix,piece.pos)){
-
-piece.pos.y--
-
-merge()
-
-spawn()
-
-clearLines()
-
-}
-
-dropCounter=0
-
-}
-
-function hardDrop(){
-
-while(!collide(piece.matrix,{x:piece.pos.x,y:piece.pos.y+1})){
-
-piece.pos.y++
-score+=2
-
-}
-
-drop()
-
-}
-
-function clearLines(){
-
-let count=0
-
-outer: for(let y=ROWS-1;y>=0;y--){
-
-for(let x=0;x<COLS;x++){
-
-if(board[y][x]==0) continue outer
-
-}
-
-board.splice(y,1)
-board.unshift(new Array(COLS).fill(0))
-
-y++
-count++
-
-}
-
-if(count){
-
-document.body.classList.add("flash")
-
-setTimeout(()=>{
-document.body.classList.remove("flash")
-},100)
-
-lines+=count
-
-const points=[0,100,300,500,800]
-
-score+=points[count]*level
-
-level=Math.floor(lines/10)+1
-
-dropInterval=800-(level*60)
-
-updateUI()
-
-}
-
-}
-
-function bag(){
-
-const pieces=["I","J","L","O","S","T","Z"]
-
-while(pieces.length){
-
-const i=Math.random()*pieces.length|0
-nextBag.push(pieces.splice(i,1)[0])
-
-}
-
-}
-
-function spawn(){
-
-canHold=true
-
-if(nextBag.length===0) bag()
-
-const type=nextBag.pop()
-
-piece={
-matrix:cloneMatrix(SHAPES[type]),
-pos:{x:3,y:0},
-color:COLORS[type],
-type:type
-}
-
-if(collide(piece.matrix,piece.pos)){
-
-alert("Game Over")
-
-init()
-
-}
-
-}
-
-function holdPiece(){
-
-if(!canHold) return
-
-if(!hold){
-
-hold=piece.type
-spawn()
-
-}else{
-
-const swap=hold
-hold=piece.type
-
-piece={
-matrix:cloneMatrix(SHAPES[swap]),
-pos:{x:3,y:0},
-color:COLORS[swap],
-type:swap
-}
-
-}
-
-holdEl.innerText=hold
-
-canHold=false
-
-}
-
-function togglePause(){
-
-paused=!paused
-
-pauseOverlay.style.visibility=paused ? "visible":"hidden"
-
-}
-
-function update(time=0){
-
-if(paused){
-
-requestAnimationFrame(update)
-return
-
-}
-
-const delta=time-lastTime
-lastTime=time
-
-dropCounter+=delta
-
-if(dropCounter>dropInterval){
-drop()
-}
-
-draw()
-
-requestAnimationFrame(update)
-
-}
-
-function updateUI(){
-
-scoreEl.innerText=score
-levelEl.innerText=level
-linesEl.innerText=lines
-
-}
-
-document.addEventListener("keydown",e=>{
-
-if(e.key==="ArrowLeft") move(-1)
-
-if(e.key==="ArrowRight") move(1)
-
-if(e.key==="ArrowDown") drop()
-
-if(e.key==="ArrowUp"){
-
-rotate(piece.matrix)
-
-if(collide(piece.matrix,piece.pos)){
-rotate(piece.matrix)
-}
-
-}
-
-if(e.code==="Space") hardDrop()
-
-if(e.key==="c" || e.key==="C") holdPiece()
-
-if(e.key==="p" || e.key==="P") togglePause()
-
-if(e.key==="r" || e.key==="R") init()
-
-})
-
-function init(){
-
-board=createMatrix(COLS,ROWS)
-
-score=0
-level=1
-lines=0
-
-hold=null
-nextBag=[]
-
-dropInterval=800
-
-updateUI()
-
-spawn()
-
-}
-
-init()
-update()
-
-</script>
-
+  <h1>>>>Mário_Vegas<<<</h1>
+
+  <div class="game-container">
+    <div class="info-panel">
+      <div class="info-item">
+        <h3>Saldo</h3>
+        <p id="balance">1000</p>
+      </div>
+      <div class="info-item">
+        <h3>Aposta por Linha</h3>
+        <p id="bet-per-line">1</p>
+      </div>
+      <div class="info-item">
+        <h3>Linhas Ativas</h3>
+        <p id="active-lines">5</p>
+      </div>
+      <div class="info-item">
+        <h3>Total Apostado</h3>
+        <p id="total-bet">5</p>
+      </div>
+    </div>
+
+    <div class="slot-machine">
+      <div class="reel" id="reel1">
+        <div class="reel-window"></div>
+      </div>
+      <div class="reel" id="reel2">
+        <div class="reel-window"></div>
+      </div>
+      <div class="reel" id="reel3">
+        <div class="reel-window"></div>
+      </div>
+      <div class="payline" id="payline1"></div>
+      <div class="payline" id="payline2"></div>
+      <div class="payline" id="payline3"></div>
+      <div class="payline" id="payline4"></div>
+      <div class="payline" id="payline5"></div>
+    </div>
+
+    <div class="win-message" id="win-message"></div>
+
+    <div class="bet-controls">
+      <div class="bet-options">
+        <button class="bet-option active" data-bet="1">1</button>
+        <button class="bet-option" data-bet="2">2</button>
+        <button class="bet-option" data-bet="3">3</button>
+        <button class="bet-option" data-bet="4">4</button>
+        <button class="bet-option" data-bet="5">5</button>
+      </div>
+
+      <div class="lines-control">
+        <button id="decrease-lines">-</button>
+        <span>Linhas: <span id="lines-count">5</span></span>
+        <button id="increase-lines">+</button>
+      </div>
+
+      <div class="controls">
+        <button id="spin-button">Girar</button>
+        <button id="max-bet-button">Aposta Máxima</button>
+        <button class="paytable-button" id="paytable-button">Tabela de Pagamentos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paytable Modal -->
+  <div class="modal" id="paytable-modal">
+    <div class="modal-content">
+      <h2>Tabela de Pagamentos</h2>
+      <div class="paytable">
+        <div class="paytable-item">
+          <div class="paytable-symbol">💎</div>
+          <div class="paytable-multipliers">
+            3x: 20<br>
+            4x: 100<br>
+            5x: 500
+          </div>
+        </div>
+        <div class="paytable-item">
+          <div class="paytable-symbol">⭐</div>
+          <div class="paytable-multipliers">
+            3x: 15<br>
+            4x: 75<br>
+            5x: 300
+          </div>
+        </div>
+        <div class="paytable-item">
+          <div class="paytable-symbol">🔔</div>
+          <div class="paytable-multipliers">
+            3x: 10<br>
+            4x: 50<br>
+            5x: 200
+          </div>
+        </div>
+        <div class="paytable-item">
+          <div class="paytable-symbol">BAR</div>
+          <div class="paytable-multipliers">
+            3x: 5<br>
+            4x: 25<br>
+            5x: 100
+          </div>
+        </div>
+        <div class="paytable-item">
+          <div class="paytable-symbol">🍒</div>
+          <div class="paytable-multipliers">
+            3x: 5<br>
+            4x: 20<br>
+            5x: 50
+          </div>
+        </div>
+        <div class="paytable-item">
+          <div class="paytable-symbol">7</div>
+          <div class="paytable-multipliers">
+            3x: 3<br>
+            4x: 10<br>
+            5x: 30
+          </div>
+        </div>
+      </div>
+      <button id="close-paytable">Fechar</button>
+    </div>
+  </div>
+
+  <!-- Win Modal -->
+  <div class="modal" id="win-modal">
+    <div class="modal-content">
+      <h2>Parabéns!</h2>
+      <p id="win-modal-message">Você ganhou 0 fichas!</p>
+      <button id="continue-button">Continuar</button>
+    </div>
+  </div>
+
+  <!-- Free Spins Modal -->
+  <div class="modal" id="free-spins-modal">
+    <div class="modal-content">
+      <h2>Rodadas Grátis!</h2>
+      <p id="free-spins-message">Você ganhou 5 rodadas grátis!</p>
+      <button id="start-free-spins">Começar</button>
+    </div>
+  </div>
+
+  <!-- No Balance Modal -->
+  <div class="modal" id="no-balance-modal">
+    <div class="modal-content">
+      <h2>Saldo Insuficiente</h2>
+      <p>Você não tem fichas suficientes para esta aposta.</p>
+      <button id="ok-button">OK</button>
+    </div>
+  </div>
+
+  <script>
+    // --- Game Constants ---
+    const SYMBOLS = ['7', '🍒', '🔔', 'BAR', '⭐', '💎'];
+    const SYMBOL_VALUES = {
+      '7': { 3: 3, 4: 10, 5: 30 },
+      '🍒': { 3: 5, 4: 20, 5: 50 },
+      '🔔': { 3: 10, 4: 50, 5: 200 },
+      'BAR': { 3: 5, 4: 25, 5: 100 },
+      '⭐': { 3: 15, 4: 75, 5: 300 },
+      '💎': { 3: 20, 4: 100, 5: 500 }
+    };
+    const PAYLINES = [
+      [0, 0, 0], // Linha 1 (topo)
+      [1, 1, 1], // Linha 2 (meio)
+      [2, 2, 2], // Linha 3 (baixo)
+      [0, 1, 2], // Linha 4 (diagonal ↙)
+      [2, 1, 0]  // Linha 5 (diagonal ↘)
+    ];
+    const REEL_HEIGHT = 3; // Altura visível dos rolos
+    const TOTAL_SYMBOLS = 20; // Total de símbolos por rolo (incluindo os não visíveis)
+
+    // --- Game State ---
+    let balance = 1000;
+    let betPerLine = 1;
+    let activeLines = 5;
+    let isSpinning = false;
+    let freeSpins = 0;
+    let winAmount = 0;
+    let symbols = [[], [], []]; // Matriz 3x3 dos símbolos atuais
+    let reelPositions = [0, 0, 0]; // Posições atuais dos rolos
+    let reelElements = [];
+    let paylineElements = [];
+    let currentWinLines = [];
+
+    // --- DOM Elements ---
+    const balanceElement = document.getElementById('balance');
+    const betPerLineElement = document.getElementById('bet-per-line');
+    const activeLinesElement = document.getElementById('active-lines');
+    const totalBetElement = document.getElementById('total-bet');
+    const linesCountElement = document.getElementById('lines-count');
+    const spinButton = document.getElementById('spin-button');
+    const maxBetButton = document.getElementById('max-bet-button');
+    const paytableButton = document.getElementById('paytable-button');
+    const closePaytableButton = document.getElementById('close-paytable');
+    const decreaseLinesButton = document.getElementById('decrease-lines');
+    const increaseLinesButton = document.getElementById('increase-lines');
+    const winMessageElement = document.getElementById('win-message');
+    const winModal = document.getElementById('win-modal');
+    const winModalMessage = document.getElementById('win-modal-message');
+    const freeSpinsModal = document.getElementById('free-spins-modal');
+    const freeSpinsMessage = document.getElementById('free-spins-message');
+    const noBalanceModal = document.getElementById('no-balance-modal');
+    const continueButton = document.getElementById('continue-button');
+    const startFreeSpinsButton = document.getElementById('start-free-spins');
+    const okButton = document.getElementById('ok-button');
+    const paytableModal = document.getElementById('paytable-modal');
+
+    // --- Initialize Game ---
+    function initGame() {
+      reelElements = [
+        document.getElementById('reel1'),
+        document.getElementById('reel2'),
+        document.getElementById('reel3')
+      ];
+
+      paylineElements = [
+        document.getElementById('payline1'),
+        document.getElementById('payline2'),
+        document.getElementById('payline3'),
+        document.getElementById('payline4'),
+        document.getElementById('payline5')
+      ];
+
+      // Create symbols for each reel
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < TOTAL_SYMBOLS; j++) {
+          const symbolElement = document.createElement('div');
+          symbolElement.className = 'symbol';
+          symbolElement.textContent = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+          symbolElement.style.top = `${j * 60}px`;
+          reelElements[i].appendChild(symbolElement);
+        }
+      }
+
+      updateUI();
+      updatePaylines();
+    }
+
+    // --- Update UI ---
+    function updateUI() {
+      balanceElement.textContent = balance;
+      betPerLineElement.textContent = betPerLine;
+      activeLinesElement.textContent = activeLines;
+      totalBetElement.textContent = betPerLine * activeLines;
+      linesCountElement.textContent = activeLines;
+
+      // Enable/disable buttons
+      spinButton.disabled = isSpinning || balance < betPerLine * activeLines;
+      maxBetButton.disabled = isSpinning || balance < 5 * activeLines;
+    }
+
+    // --- Update Paylines ---
+    function updatePaylines() {
+      paylineElements.forEach((line, index) => {
+        line.classList.toggle('active', index < activeLines);
+      });
+    }
+
+    // --- Spin Reels ---
+    function spinReels() {
+      if (isSpinning || balance < betPerLine * activeLines) {
+        if (balance < betPerLine * activeLines) {
+          noBalanceModal.classList.add('active');
+        }
+        return;
+      }
+
+      if (freeSpins > 0) {
+        freeSpins--;
+        if (freeSpins === 0) {
+          freeSpinsModal.classList.remove('active');
+        }
+      } else {
+        balance -= betPerLine * activeLines;
+      }
+
+      isSpinning = true;
+      spinButton.disabled = true;
+      maxBetButton.disabled = true;
+      winAmount = 0;
+      currentWinLines = [];
+
+      // Generate random results
+      const results = [];
+      for (let i = 0; i < 3; i++) {
+        const reelResult = [];
+        for (let j = 0; j < REEL_HEIGHT; j++) {
+          // Weighted random for better gameplay
+          const rand = Math.random();
+          let symbol;
+          if (rand < 0.05) symbol = '💎';      // 5% chance
+          else if (rand < 0.15) symbol = '⭐'; // 10% chance
+          else if (rand < 0.30) symbol = '🔔'; // 15% chance
+          else if (rand < 0.50) symbol = 'BAR'; // 20% chance
+          else if (rand < 0.80) symbol = '🍒'; // 30% chance
+          else symbol = '7';                 // 20% chance
+
+          reelResult.push(symbol);
+        }
+        results.push(reelResult);
+      }
+
+      // Animate each reel
+      reelElements.forEach((reel, index) => {
+        const symbols = reel.querySelectorAll('.symbol');
+        const resultSymbols = results[index];
+
+        // Random spin duration for each reel
+        const duration = 2000 + index * 500;
+
+        // Animate symbols
+        symbols.forEach((symbol, i) => {
+          const delay = i * 100;
+          setTimeout(() => {
+            symbol.style.transition = 'transform 0.1s linear';
+            symbol.style.transform = `translateY(-100%)`;
+
+            // After animation completes, update symbol
+            setTimeout(() => {
+              symbol.textContent = resultSymbols[i % REEL_HEIGHT];
+              symbol.style.transition = 'none';
+              symbol.style.transform = 'translateY(0)';
+
+              // Store the final symbols
+              if (i === 0) {
+                symbols[index] = resultSymbols;
+              }
+            }, 100);
+          }, delay);
+        });
+
+        // Final position after spin
+        setTimeout(() => {
+          reelPositions[index] = (reelPositions[index] + 5) % TOTAL_SYMBOLS;
+          if (index === 2) {
+            // All reels have stopped
+            setTimeout(() => {
+              isSpinning = false;
+              spinButton.disabled = false;
+              maxBetButton.disabled = false;
+
+              // Check for wins
+              checkWins(results);
+              updateUI();
+            }, 500);
+          }
+        }, duration);
+      });
+    }
+
+    // --- Check Wins ---
+    function checkWins(results) {
+      let totalWin = 0;
+      const winLines = [];
+
+      // Check each active payline
+      for (let lineIndex = 0; lineIndex < activeLines; lineIndex++) {
+        const payline = PAYLINES[lineIndex];
+        const lineSymbols = [
+          results[0][payline[0]],
+          results[1][payline[1]],
+          results[2][payline[2]]
+        ];
+
+        // Check for matching symbols
+        for (let symbol of SYMBOLS) {
+          const matches = lineSymbols.filter(s => s === symbol).length;
+
+          if (matches >= 3) {
+            const payout = SYMBOL_VALUES[symbol][matches] * betPerLine;
+            totalWin += payout;
+            winLines.push({
+              line: lineIndex + 1,
+              symbol: symbol,
+              matches: matches,
+              payout: payout
+            });
+          }
+        }
+      }
+
+      // Check for scatter wins (💎 gives free spins)
+      const diamondCount = results.flat().filter(s => s === '💎').length;
+      if (diamondCount >= 3) {
+        const freeSpinWinnings = diamondCount * betPerLine * activeLines;
+        totalWin += freeSpinWinnings;
+        freeSpins += 5;
+        freeSpinsMessage.textContent = `Você ganhou 5 rodadas grátis + ${freeSpinWinnings} fichas!`;
+        freeSpinsModal.classList.add('active');
+      }
+
+      if (totalWin > 0) {
+        winAmount = totalWin;
+        balance += winAmount;
+        currentWinLines = winLines;
+
+        // Show win message
+        winMessageElement.textContent = `Você ganhou ${winAmount} fichas!`;
+        winMessageElement.style.opacity = 1;
+        winModalMessage.textContent = `Parabéns! Você ganhou ${winAmount} fichas!`;
+        winModal.classList.add('active');
+
+        // Highlight winning lines
+        highlightWinLines(winLines);
+
+        setTimeout(() => {
+          winMessageElement.style.opacity = 0;
+        }, 3000);
+      }
+    }
+
+    // --- Highlight Win Lines ---
+    function highlightWinLines(winLines) {
+      // Remove previous highlights
+      document.querySelectorAll('.symbol').forEach(symbol => {
+        symbol.style.background = 'transparent';
+        symbol.style.boxShadow = 'none';
+      });
+
+      // Highlight winning symbols
+      winLines.forEach(win => {
+        const payline = PAYLINES[win.line - 1];
+        for (let i = 0; i < win.matches; i++) {
+          const reelIndex = i;
+          const symbolIndex = payline[i];
+          const symbolElement = reelElements[reelIndex].querySelectorAll('.symbol')[symbolIndex];
+
+          symbolElement.style.background = 'rgba(255, 215, 0, 0.3)';
+          symbolElement.style.boxShadow = '0 0 10px gold';
+        }
+      });
+    }
+
+    // --- Event Listeners ---
+    document.querySelectorAll('.bet-option').forEach(button => {
+      button.addEventListener('click', () => {
+        if (isSpinning) return;
+
+        document.querySelectorAll('.bet-option').forEach(b => {
+          b.classList.remove('active');
+        });
+
+        button.classList.add('active');
+        betPerLine = parseInt(button.dataset.bet);
+        updateUI();
+      });
+    });
+
+    decreaseLinesButton.addEventListener('click', () => {
+      if (isSpinning || activeLines <= 1) return;
+      activeLines--;
+      updateUI();
+      updatePaylines();
+    });
+
+    increaseLinesButton.addEventListener('click', () => {
+      if (isSpinning || activeLines >= 5) return;
+      activeLines++;
+      updateUI();
+      updatePaylines();
+    });
+
+    spinButton.addEventListener('click', spinReels);
+
+    maxBetButton.addEventListener('click', () => {
+      if (isSpinning || balance < 5 * activeLines) {
+        if (balance < 5 * activeLines) {
+          noBalanceModal.classList.add('active');
+        }
+        return;
+      }
+
+      document.querySelectorAll('.bet-option').forEach(b => {
+        b.classList.remove('active');
+      });
+
+      betPerLine = 5;
+      document.querySelector(`.bet-option[data-bet="5"]`).classList.add('active');
+      updateUI();
+    });
+
+    paytableButton.addEventListener('click', () => {
+      paytableModal.classList.add('active');
+    });
+
+    closePaytableButton.addEventListener('click', () => {
+      paytableModal.classList.remove('active');
+    });
+
+    continueButton.addEventListener('click', () => {
+      winModal.classList.remove('active');
+    });
+
+    startFreeSpinsButton.addEventListener('click', () => {
+      freeSpinsModal.classList.remove('active');
+      spinReels(); // Auto-spin for free spins
+    });
+
+    okButton.addEventListener('click', () => {
+      noBalanceModal.classList.remove('active');
+    });
+
+    // --- Initialize Game ---
+    initGame();
+  </script>
 </body>
 </html>
